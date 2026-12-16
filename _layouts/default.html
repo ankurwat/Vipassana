@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vipassana Schedules</title>
+<meta name="description" content="Upcoming Vipassana courses and service periods at the California centers.">
+<style>
+/* This layout turns the markdown table in index.md into the tabbed schedule.
+   Only index.md needs updating; without JavaScript the plain table still shows. */
+:root { color-scheme: light; --ink:#33281f; --soft:#6b5a4b; --line:#eadfd3; --bg:#fbf7f2; --card:#fff; --accent:#ad4d1c; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; }
+a { color:var(--accent); }
+.wrap { max-width:920px; margin:0 auto; padding:0 20px; }
+header { background:var(--accent); color:#fff; padding:36px 0 30px; }
+header h1 { font:400 2.1rem/1.2 Georgia,serif; margin:0 0 6px; }
+header p { margin:0; font-size:.95rem; }
+.controls { position:sticky; top:0; z-index:2; background:var(--bg); border-bottom:1px solid var(--line); }
+.tabs { display:flex; gap:24px; }
+.tabs button { background:none; border:0; border-bottom:3px solid transparent; padding:14px 2px 11px; font:inherit; font-weight:600; color:var(--soft); cursor:pointer; }
+.tabs button[aria-pressed=true] { color:var(--accent); border-color:var(--accent); }
+.filters { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:12px 0; border-top:1px solid var(--line); }
+.filters button { border:1px solid #d9c8b7; background:#fff; color:var(--ink); border-radius:999px; padding:6px 14px; font:inherit; font-size:.88rem; cursor:pointer; }
+.filters button[aria-pressed=true] { background:var(--ink); border-color:var(--ink); color:#fff; }
+.filters label { display:inline-flex; align-items:center; gap:7px; margin-left:auto; font-size:.9rem; cursor:pointer; min-height:34px; }
+.filters input { width:17px; height:17px; accent-color:var(--accent); margin:0; }
+:focus-visible { outline:3px solid #2f6fc4; outline-offset:2px; }
+section { margin-top:30px; }
+h2 { font:400 1.3rem/1.3 Georgia,serif; margin:0 0 10px; display:flex; align-items:baseline; gap:10px; }
+h2 small { font:.85rem -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; color:var(--soft); }
+.list { background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+.now .list { border-color:#9fbbe6; background:#f5f9ff; }
+.row { display:grid; grid-template-columns:150px minmax(0,1fr) 290px; gap:6px 20px; padding:14px 18px; }
+.row + .row { border-top:1px solid var(--line); }
+.when b { display:block; font-size:1.02rem; font-variant-numeric:tabular-nums; }
+.when span, .place, .note { color:var(--soft); font-size:.88rem; }
+.when .soon { color:var(--accent); font-weight:600; }
+.name { font-weight:600; }
+.note { margin-top:4px; }
+.badges { display:flex; flex-wrap:wrap; gap:6px; align-content:flex-start; justify-content:flex-end; }
+.badge { border-radius:6px; padding:3px 9px; font-size:.82rem; font-weight:600; line-height:1.4; }
+.open { background:#dcf2e2; color:#1d6335; }
+.filling { background:#ffe5cc; color:#8a3f08; }
+.wait { background:#fff0c2; color:#735200; }
+.closed { background:#f0eae4; color:#6b5a4b; }
+.live { background:#d8e6fb; color:#1c4c96; }
+.later { background:#fff; color:#6b5a4b; box-shadow:inset 0 0 0 1px #d9c8b7; }
+.empty { color:var(--soft); background:var(--card); border:1px dashed #d9c8b7; border-radius:10px; padding:18px; margin:0; }
+footer { color:var(--soft); font-size:.88rem; padding:34px 0 44px; }
+footer p { margin:0 0 6px; }
+.raw { padding-top:24px; overflow-x:auto; }
+.raw table { border-collapse:collapse; background:#fff; font-size:.88rem; }
+.raw th, .raw td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+.ready .raw { display:none; }
+[hidden] { display:none !important; }
+@media (max-width:760px) {
+  .wrap { padding:0 16px; }
+  header { padding:26px 0 22px; }
+  header h1 { font-size:1.75rem; }
+  .controls { position:static; }
+  .filters label { margin-left:0; width:100%; }
+  .row { grid-template-columns:1fr; padding:14px 16px; }
+  .when b, .when span { display:inline; margin-right:8px; }
+  .badges { justify-content:flex-start; margin-top:4px; }
+}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>Vipassana Schedules</h1>
+<p>Courses and service periods in California<span id="updated"></span></p>
+</div></header>
+<div class="controls" id="controls" hidden><div class="wrap">
+<div class="tabs" id="regions" role="group" aria-label="Region"></div>
+<div class="filters" id="filters">
+<div id="kinds" role="group" aria-label="Course type" style="display:contents"></div>
+<label><input type="checkbox" id="openOnly"> Open spots only</label>
+</div>
+</div></div>
+<main class="wrap">
+<div id="app" aria-live="polite"></div>
+<div class="raw" id="raw">
+{{ content }}
+</div>
+</main>
+<footer class="wrap" id="foot" hidden>
+<p>Status comes from each center's page on dhamma.org and can change quickly. Check there before making plans.</p>
+<p>Not shown: children's and teenagers' courses, trust meetings, and board of trustees meetings.</p>
+</footer>
+<script>
+(function () {
+  var CENTERS = [
+    { match: /ma[nṇ][dḍ]a/i, region: 'norcal', url: 'https://www.dhamma.org/en-US/schedules/schmanda' },
+    { match: /mah[aā]vana/i, region: 'norcal', url: 'https://www.dhamma.org/en-US/schedules/schmahavana' },
+    { match: /vaddhana/i, region: 'socal', url: 'https://www.dhamma.org/en-US/schedules/schvaddhana' }
+  ];
+  var MON = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+  var MONTH = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  var DAY = 86400000;
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+
+  // Dates are whole days, held as UTC. "Today" is the date in California.
+  var p = {};
+  new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric', month: 'numeric', day: 'numeric' })
+    .formatToParts(new Date()).forEach(function (x) { p[x.type] = +x.value; });
+  var today = Date.UTC(p.year, p.month - 1, p.day);
+
+  function parseDates(text) {
+    var found = [], re = /([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})(?:,\s*(\d{4}))?/g, m;
+    while ((m = re.exec(text))) {
+      var mo = MON.indexOf(m[1].toLowerCase());
+      if (mo >= 0) found.push({ m: mo, d: +m[2], y: m[3] ? +m[3] : null });
+    }
+    if (!found.length) return null;
+    var a = found[0], b = found[found.length - 1];
+    if (!b.y) return null;
+    if (!a.y) a.y = a.m > b.m ? b.y - 1 : b.y;
+    return { start: Date.UTC(a.y, a.m, a.d), end: Date.UTC(b.y, b.m, b.d) };
+  }
+  function short(t) { var d = new Date(t), m = MONTH[d.getUTCMonth()]; return m.slice(0, 3) + ' ' + d.getUTCDate(); }
+  function range(r) {
+    if (r.start === r.end) return short(r.start);
+    var same = new Date(r.start).getUTCMonth() === new Date(r.end).getUTCMonth();
+    return short(r.start) + ' – ' + (same ? new Date(r.end).getUTCDate() : short(r.end));
+  }
+  function weekday(t) { return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(t).getUTCDay()]; }
+
+  function kindOf(type) {
+    if (/service|work period/i.test(type)) return 'service';
+    if (/special|satipa|gratitude|\b(14|20|30|45|60)[ -]?day/i.test(type)) return 'advanced';
+    if (/\b10[ -]?day/i.test(type)) return 'ten';
+    if (/\b(1|2|3|one|two|three)[ -]?day/i.test(type)) return 'short';
+    return 'advanced';
+  }
+  function tone(s) {
+    if (/progress/i.test(s)) return 'live';
+    if (/wait/i.test(s)) return 'wait';
+    if (/full|closed/i.test(s)) return 'closed';
+    if (/filling/i.test(s)) return 'filling';
+    if (/^open$/i.test(s.trim())) return 'open';
+    return 'later';
+  }
+  function parseStatus(text, start) {
+    var opens = text.match(/^Opens\s+([A-Za-z]{3})[a-z]*\s+(\d{1,2})/i);
+    if (opens) {
+      var mo = MON.indexOf(opens[1].toLowerCase()), y = new Date(start).getUTCFullYear();
+      var t = Date.UTC(y, mo, +opens[2]);
+      if (t > start) t = Date.UTC(y - 1, mo, +opens[2]);
+      var n = Math.round((t - today) / DAY);
+      if (n <= 0) return [{ who: '', text: 'Applications opened ' + short(t), tone: 'later' }];
+      return [{ who: '', text: 'Applications open ' + short(t) + (n <= 14 ? ' (in ' + plural(n, 'day') + ')' : ''), tone: n <= 14 ? 'filling' : 'later' }];
+    }
+    var out = text.split(/\s*;\s*/).filter(Boolean).map(function (part) {
+      var bits = part.split(/\s+[–-]\s+/), s = bits.pop(), who = bits.join(' ');
+      who = who.replace(/^Servers Women$/i, 'Women servers').replace(/^Servers Men$/i, 'Men servers');
+      return { who: who, text: s, tone: tone(s) };
+    });
+    // "Women: Full" + "Men: Full" reads faster as one badge.
+    if (out.length > 1 && out[0].who === 'Women' && out[1].who === 'Men' && out[0].text === out[1].text) {
+      out.splice(0, 2, { who: 'Women & men', text: out[0].text, tone: out[0].tone });
+    }
+    return out;
+  }
+
+  var table = document.querySelector('#raw table');
+  if (!table) return;
+  var rows = [];
+  Array.prototype.forEach.call(table.tBodies[0].rows, function (tr) {
+    var c = Array.prototype.map.call(tr.cells, function (x) { return x.textContent.trim(); });
+    if (c.length < 4) return;
+    var dates = parseDates(c[0]);
+    var center = CENTERS.filter(function (x) { return x.match.test(c[3]); })[0] || { region: 'other', url: '' };
+    var kind = kindOf(c[1]);
+    var badges = parseStatus(c[2], dates ? dates.start : today);
+    rows.push({
+      raw: c[0], dates: dates, type: c[1].replace(/^Between Course /, ''), place: c[3], note: (c[4] || ''),
+      region: center.region, url: center.url, kind: kind, badges: badges,
+      hasSpot: badges.some(function (b) { return /^(open|filling)$/.test(b.tone) && !/^Applications/.test(b.text) && (kind === 'service' || !/server/i.test(b.who)); })
+    });
+  });
+  if (!rows.some(function (r) { return r.dates; })) return;
+
+  var REGIONS = [['norcal', 'NorCal'], ['socal', 'SoCal'], ['other', 'Other']].filter(function (g) {
+    return rows.some(function (r) { return r.region === g[0]; });
+  });
+  if (REGIONS.length > 1) REGIONS.push(['all', 'All centers']);
+  var KINDS = [['courses', 'All courses'], ['ten', '10-day'], ['short', '1–3 day'], ['advanced', 'Long & special'], ['service', 'Service periods']];
+  var state = { region: REGIONS[0][0], kind: 'courses', open: false };
+
+  function buttons(host, items, key) {
+    items.forEach(function (it) {
+      var b = el('button', '', it[1]);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', state[key] === it[0]);
+      b.onclick = function () {
+        state[key] = it[0];
+        Array.prototype.forEach.call(host.children, function (o) { o.setAttribute('aria-pressed', o === b); });
+        render();
+      };
+      host.appendChild(b);
+    });
+  }
+
+  function rowEl(r, live) {
+    var e = el('div', 'row'), w = el('div', 'when');
+    w.appendChild(el('b', '', r.dates ? range(r.dates) : r.raw));
+    if (r.dates) {
+      var until = Math.round((r.dates.start - today) / DAY), left = Math.round((r.dates.end - today) / DAY);
+      if (live) w.appendChild(el('span', '', left === 0 ? 'Ends today' : left === 1 ? 'Ends tomorrow' : 'Ends in ' + left + ' days'));
+      else if (until <= 14) w.appendChild(el('span', 'soon', until === 1 ? 'Starts tomorrow' : 'Starts in ' + until + ' days'));
+      else w.appendChild(el('span', '', weekday(r.dates.start) + (r.dates.start === r.dates.end ? '' : ' to ' + weekday(r.dates.end))));
+    }
+    e.appendChild(w);
+    var m = el('div');
+    m.appendChild(el('div', 'name', r.type));
+    var pl = el('div', 'place');
+    if (r.url) { var a = el('a', '', r.place); a.href = r.url; pl.appendChild(a); } else pl.textContent = r.place;
+    m.appendChild(pl);
+    if (r.note) m.appendChild(el('div', 'note', r.note));
+    e.appendChild(m);
+    var bs = el('div', 'badges');
+    var list = live ? [{ who: '', text: 'In progress', tone: 'live' }] : r.badges;
+    list.forEach(function (b) { bs.appendChild(el('span', 'badge ' + b.tone, (b.who ? b.who + ': ' : '') + b.text)); });
+    e.appendChild(bs);
+    return e;
+  }
+  function section(title, sub, items, live) {
+    var s = el('section', live ? 'now' : ''), h = el('h2', '', title);
+    if (sub) h.appendChild(el('small', '', sub));
+    s.appendChild(h);
+    var l = el('div', 'list');
+    items.forEach(function (r) { l.appendChild(rowEl(r, live)); });
+    s.appendChild(l);
+    return s;
+  }
+
+  function render() {
+    var app = $('app');
+    app.textContent = '';
+    var mine = rows.filter(function (r) { return state.region === 'all' || r.region === state.region; });
+    // Current events show whatever the type filter is, so this always answers "what's on today?"
+    var now = mine.filter(function (r) { return r.dates && r.dates.start <= today && r.dates.end >= today; });
+    if (now.length) app.appendChild(section('Happening now', '', now, true));
+    var next = mine.filter(function (r) {
+      if (r.dates && r.dates.start <= today) return false;
+      if (state.open && !r.hasSpot) return false;
+      return state.kind === 'courses' ? r.kind !== 'service' : r.kind === state.kind;
+    });
+    var groups = [], by = {};
+    next.forEach(function (r) {
+      var d = r.dates && new Date(r.dates.start);
+      var k = d ? MONTH[d.getUTCMonth()] + ' ' + d.getUTCFullYear() : 'Other dates';
+      if (!by[k]) { by[k] = []; groups.push(k); }
+      by[k].push(r);
+    });
+    groups.forEach(function (k) {
+      app.appendChild(section(k, plural(by[k].length, state.kind === 'service' ? 'service period' : 'course'), by[k], false));
+    });
+    if (!next.length) {
+      var s = el('section');
+      s.appendChild(el('p', 'empty', state.open ? 'No open spots match. Clear “Open spots only” to see wait lists and courses that open later.' : 'Nothing upcoming of this type.'));
+      app.appendChild(s);
+    }
+  }
+
+  buttons($('regions'), REGIONS, 'region');
+  buttons($('kinds'), KINDS, 'kind');
+  $('openOnly').onchange = function () { state.open = this.checked; render(); };
+  var u = $('raw').textContent.match(/Last updated:\s*(\d{4})-(\d{2})-(\d{2})/);
+  if (u) $('updated').textContent = ' · Updated ' + MONTH[u[2] - 1] + ' ' + (+u[3]) + ', ' + u[1];
+  render();
+  $('controls').hidden = false;
+  $('foot').hidden = false;
+  document.documentElement.classList.add('ready');
+})();
+</script>
+</body>
+</html>
